@@ -4,12 +4,24 @@ const CELL_WIDTH = 14,
   CELL_HEIGHT = 20;
 const GROUND_Y = GRID_HEIGHT - 1;
 const ROOT_X = GRID_WIDTH >> 1;
-const AXIOM = "FFFFFFFF";
+const DIRECTION_COUNT = 8;
+const AXIOM = "FFFF[+FFFF[+FF][-FF]][-FFFF[+FF][-FF]]FFFF[+FFF][-FFF]FF";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 canvas.width = GRID_WIDTH * CELL_WIDTH;
 canvas.height = GRID_HEIGHT * CELL_HEIGHT;
+
+const DIRECTIONS = [
+  { dx: 0, dy: -1, char: "|" },
+  { dx: 1, dy: -1, char: "/" },
+  { dx: 1, dy: 0, char: "_" },
+  { dx: 1, dy: 1, char: "\\" },
+  { dx: 0, dy: 1, char: "|" },
+  { dx: -1, dy: 1, char: "/" },
+  { dx: -1, dy: 0, char: "_" },
+  { dx: -1, dy: -1, char: "\\" },
+];
 
 const inGarden = (x, y) => x >= 0 && x < GRID_WIDTH && y >= 0 && y < GROUND_Y;
 
@@ -17,13 +29,25 @@ function tracePlant(text) {
   const grid = Array.from({ length: GROUND_Y }, () =>
     Array(GRID_WIDTH).fill(null),
   );
-  const x = ROOT_X;
-  let y = GROUND_Y;
+  const stack = [];
+  let x = ROOT_X,
+    y = GROUND_Y,
+    direction = 0;
 
   for (const symbol of text) {
     if (symbol === "F") {
-      y--;
-      if (inGarden(x, y)) grid[y][x] = { char: "|" };
+      x += DIRECTIONS[direction].dx;
+      y += DIRECTIONS[direction].dy;
+      if (inGarden(x, y) && !grid[y][x])
+        grid[y][x] = { char: DIRECTIONS[direction].char };
+    } else if (symbol === "+") {
+      direction = (direction + 1) % DIRECTION_COUNT;
+    } else if (symbol === "-") {
+      direction = (direction + DIRECTION_COUNT - 1) % DIRECTION_COUNT;
+    } else if (symbol === "[") {
+      stack.push({ x, y, direction });
+    } else if (symbol === "]") {
+      ({ x, y, direction } = stack.pop());
     }
   }
   return { grid };
