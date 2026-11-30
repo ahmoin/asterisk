@@ -2,13 +2,13 @@ const GRID_WIDTH = 60,
   GRID_HEIGHT = 28;
 const CELL_WIDTH = 14,
   CELL_HEIGHT = 20;
-const HUD_HEIGHT = 40;
+const HUD_HEIGHT = 120,
+  HUD_LINE_HEIGHT = 22;
 const GROUND_Y = GRID_HEIGHT - 1;
 const ROOT_X = GRID_WIDTH >> 1;
 const DIRECTION_COUNT = 8;
 const MAX_SENTENCE_LENGTH = 6000;
 const AXIOM = "FB";
-const RULE = "F[+B][-B]";
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -26,8 +26,15 @@ const DIRECTIONS = [
   { dx: -1, dy: -1, char: "\\" },
 ];
 
+const RULES = [
+  { name: "Reach", rule: "FFB" },
+  { name: "Fork", rule: "F[+B][-B]" },
+  { name: "Trident", rule: "F[+B][B][-B]" },
+];
+
 let sentence = AXIOM,
-  generation = 0;
+  generation = 0,
+  selected = 0;
 
 const inGarden = (x, y) => x >= 0 && x < GRID_WIDTH && y >= 0 && y < GROUND_Y;
 
@@ -70,7 +77,7 @@ function tracePlant(text) {
 }
 
 function grow() {
-  const nextSentence = sentence.replaceAll("B", RULE);
+  const nextSentence = sentence.replaceAll("B", RULES[selected].rule);
   if (nextSentence.length > MAX_SENTENCE_LENGTH) return;
   sentence = nextSentence;
   generation++;
@@ -103,16 +110,28 @@ function draw() {
 
   ctx.textAlign = "left";
   ctx.font = "16px monospace";
+  const top = GRID_HEIGHT * CELL_HEIGHT + 18;
   ctx.fillStyle = "#fff";
   ctx.fillText(
-    `Generation ${generation}   Rule B -> ${RULE}   Enter to grow`,
+    `Generation ${generation}   1-3 pick a rule, Enter to grow`,
     10,
-    GRID_HEIGHT * CELL_HEIGHT + 18,
+    top,
   );
+  RULES.forEach((gene, index) => {
+    ctx.fillStyle = index === selected ? "#ff0" : "#ccc";
+    ctx.fillText(
+      `${index === selected ? ">" : " "} ${index + 1} ${gene.name.padEnd(11)}${gene.rule}`,
+      10,
+      top + HUD_LINE_HEIGHT * (index + 1),
+    );
+  });
 }
 
 addEventListener("keydown", (event) => {
-  if (event.code === "Enter" || event.code === "Space") {
+  if (event.code.startsWith("Digit")) {
+    const index = Number(event.code.slice(5)) - 1;
+    if (RULES[index]) selected = index;
+  } else if (event.code === "Enter" || event.code === "Space") {
     event.preventDefault();
     grow();
   }
