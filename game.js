@@ -33,7 +33,9 @@ const RULES = [
 ];
 
 let sentence = AXIOM,
+  plant,
   generation = 0,
+  choices,
   selected = 0;
 
 const inGarden = (x, y) => x >= 0 && x < GRID_WIDTH && y >= 0 && y < GROUND_Y;
@@ -73,14 +75,34 @@ function tracePlant(text) {
   for (const bud of buds)
     if (inGarden(bud.x, bud.y) && !grid[bud.y][bud.x])
       grid[bud.y][bud.x] = { char: "*", leaf: true };
-  return { grid };
+
+  const size = grid.flat().filter(Boolean).length;
+  return { grid, size };
+}
+
+function makeChoice(name, rule) {
+  const nextSentence = sentence.replaceAll("B", rule);
+  const tooLarge = nextSentence.length > MAX_SENTENCE_LENGTH;
+  return {
+    name,
+    rule,
+    sentence: nextSentence,
+    plant: tooLarge ? plant : tracePlant(nextSentence),
+    tooLarge,
+  };
+}
+
+function offerChoices() {
+  choices = RULES.map((gene) => makeChoice(gene.name, gene.rule));
 }
 
 function grow() {
-  const nextSentence = sentence.replaceAll("B", RULES[selected].rule);
-  if (nextSentence.length > MAX_SENTENCE_LENGTH) return;
-  sentence = nextSentence;
+  const choice = choices[selected];
+  if (choice.tooLarge) return;
+  sentence = choice.sentence;
+  plant = choice.plant;
   generation++;
+  offerChoices();
 }
 
 function drawChar(char, x, y, color) {
@@ -92,8 +114,13 @@ function drawChar(char, x, y, color) {
   );
 }
 
+function cellColor(cell, isNew) {
+  if (isNew) return cell.leaf ? "#7a9" : "#576";
+  return cell.leaf ? "#9f5" : "#a07a50";
+}
+
 function draw() {
-  const plant = tracePlant(sentence);
+  const preview = choices[selected].plant;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.font = "18px monospace";
@@ -103,8 +130,8 @@ function draw() {
   for (let x = 0; x < GRID_WIDTH; x++) {
     drawChar(x % 3 ? "=" : "~", x, GROUND_Y, "#4a3520");
     for (let y = 0; y < GROUND_Y; y++) {
-      const cell = plant.grid[y][x];
-      if (cell) drawChar(cell.char, x, y, cell.leaf ? "#9f5" : "#a07a50");
+      const cell = preview.grid[y][x];
+      if (cell) drawChar(cell.char, x, y, cellColor(cell, !plant.grid[y][x]));
     }
   }
 
@@ -113,14 +140,15 @@ function draw() {
   const top = GRID_HEIGHT * CELL_HEIGHT + 18;
   ctx.fillStyle = "#fff";
   ctx.fillText(
-    `Generation ${generation}   1-3 pick a rule, Enter to grow`,
+    `Generation ${generation}   Size ${plant.size}   1-3 preview, Enter to grow`,
     10,
     top,
   );
-  RULES.forEach((gene, index) => {
+  choices.forEach((choice, index) => {
+    const status = choice.tooLarge ? "too large" : `size ${choice.plant.size}`;
     ctx.fillStyle = index === selected ? "#ff0" : "#ccc";
     ctx.fillText(
-      `${index === selected ? ">" : " "} ${index + 1} ${gene.name.padEnd(11)}${gene.rule}`,
+      `${index === selected ? ">" : " "} ${index + 1} ${choice.name.padEnd(11)}${choice.rule.padEnd(22)}${status}`,
       10,
       top + HUD_LINE_HEIGHT * (index + 1),
     );
@@ -130,7 +158,7 @@ function draw() {
 addEventListener("keydown", (event) => {
   if (event.code.startsWith("Digit")) {
     const index = Number(event.code.slice(5)) - 1;
-    if (RULES[index]) selected = index;
+    if (choices[index]) selected = index;
   } else if (event.code === "Enter" || event.code === "Space") {
     event.preventDefault();
     grow();
@@ -138,4 +166,6 @@ addEventListener("keydown", (event) => {
   draw();
 });
 
+plant = tracePlant(sentence);
+offerChoices();
 draw();
